@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sade Müzik Çalar</title>
+    <meta name="description" content="Sade ve modern müzik listesi uygulaması.">
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Main Content Wrapper -->
+        <main class="main-content">
+
+            <!-- Left Side: Player -->
+            <section class="player-column">
+                <div class="header">
+                    <h1>Müzik Çalar</h1>
+                    <p>Minimalist Listem</p>
+                </div>
+
+                <div class="visualizer" id="visualizer">
+                    <div id="yt-wrapper" class="visual-pane active">
+                        <div id="yt-player"></div>
+                    </div>
+                    <div id="local-wrapper" class="visual-pane">
+                        <i class="fa-solid fa-music"></i>
+                    </div>
+                </div>
+
+                <audio id="local-player" style="display: none;"></audio>
+
+                <div class="track-info">
+                    <h2 id="current-title" title="Şu An Çalmıyor">Şu An Çalmıyor</h2>
+                </div>
+
+                <div class="progress-area">
+                    <span id="current-time">0:00</span>
+                    <div class="progress-bar-bg" id="progress-bg">
+                        <div class="progress-bar-fill" id="progress-fill"></div>
+                    </div>
+                    <span id="total-time">0:00</span>
+                </div>
+
+                <div class="controls">
+                    <button class="control-btn" id="repeat-btn" title="Tekrarla"><i
+                            class="fa-solid fa-repeat"></i></button>
+                    <button class="control-btn" id="prev-btn" title="Önceki"><i
+                            class="fa-solid fa-backward-step"></i></button>
+                    <button class="control-btn play-btn" id="play-pause-btn" title="Oynat"><i
+                            class="fa-solid fa-play"></i></button>
+                    <button class="control-btn" id="next-btn" title="Sonraki"><i
+                            class="fa-solid fa-forward-step"></i></button>
+                </div>
+
+                <!-- Forms -->
+                <div class="add-section">
+                    <div class="tabs">
+                        <button id="tab-yt" class="tab-btn active">YouTube Linki</button>
+                        <button id="tab-local" class="tab-btn">Cihazdan MP3</button>
+                    </div>
+
+                    <form id="add-song-form" class="tab-content active-form">
+                        <div class="input-line">
+                            <input type="url" id="yt-url" placeholder="https://youtube.com/..." required
+                                autocomplete="off">
+                            <button type="submit" class="action-btn-sm" title="Ekle"><i
+                                    class="fa-solid fa-plus"></i></button>
+                        </div>
+                    </form>
+
+                    <form id="local-upload-form" class="tab-content hidden-form">
+                        <div class="input-line">
+                            <input type="file" id="local-file-input" accept=".mp3,audio/*" required>
+                            <button type="submit" class="action-btn-sm" title="Yükle"><i
+                                    class="fa-solid fa-upload"></i></button>
+                        </div>
+                        <div id="upload-status"></div>
+                    </form>
+                </div>
+            </section>
+
+            <!-- Right Side: Playlist -->
+            <section class="playlist-column">
+                <div class="playlist-header">
+                    <h3>Oynatma Listesi</h3>
+                    <span id="song-count">0 Şarkı</span>
+                </div>
+                <ul class="playlist" id="playlist">
+                    <!-- Javascript will inject list here -->
+                    <li class="empty-state">Bağlantı veya MP3 ekleyin</li>
+                </ul>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- YouTube IFrame API -->
+    <script src="https://www.youtube.com/iframe_api"></script>
+    <script src="script.js"></script>
+</body>
+
+</html>
