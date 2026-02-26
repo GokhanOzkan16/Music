@@ -21,19 +21,21 @@
             <section class="player-column">
                 <div class="header">
                     <h1>Müzik Çalar</h1>
-                    <p>Minimalist Listem</p>
+                    <p>Sadece Ses, Sadece Müzik</p>
                 </div>
 
-                <div class="visualizer" id="visualizer">
-                    <div id="yt-wrapper" class="visual-pane active">
-                        <div id="yt-player"></div>
-                    </div>
-                    <div id="local-wrapper" class="visual-pane">
+                <!-- Hidden Players -->
+                <div style="position: absolute; width: 0; height: 0; left: -9999px; overflow: hidden;">
+                    <div id="yt-player"></div>
+                    <audio id="local-player" controls preload="auto"></audio>
+                </div>
+
+                <!-- CD / Audio Visual Placeholder -->
+                <div class="audio-placeholder">
+                    <div class="cd-circle">
                         <i class="fa-solid fa-music"></i>
                     </div>
                 </div>
-
-                <audio id="local-player" style="display: none;"></audio>
 
                 <div class="track-info">
                     <h2 id="current-title" title="Şu An Çalmıyor">Şu An Çalmıyor</h2>
@@ -61,26 +63,32 @@
                 <!-- Forms -->
                 <div class="add-section">
                     <div class="tabs">
-                        <button id="tab-yt" class="tab-btn active">YouTube Linki</button>
-                        <button id="tab-local" class="tab-btn">Cihazdan MP3</button>
+                        <button id="tab-yt" class="tab-btn active">YouTube</button>
+                        <button id="tab-juke" class="tab-btn">JukeHost</button>
                     </div>
 
-                    <form id="add-song-form" class="tab-content active-form">
+                    <form id="add-yt-form" class="tab-content active-form">
                         <div class="input-line">
-                            <input type="url" id="yt-url" placeholder="https://youtube.com/..." required
+                            <input type="url" id="yt-url" placeholder="YouTube video linki..." required
                                 autocomplete="off">
-                            <button type="submit" class="action-btn-sm" title="Ekle"><i
-                                    class="fa-solid fa-plus"></i></button>
+                            <button type="submit" class="action-btn-sm" title="Ekle"><i class="fa-brands fa-youtube"
+                                    style="color: #E50914;"></i></button>
                         </div>
                     </form>
 
-                    <form id="local-upload-form" class="tab-content hidden-form">
-                        <div class="input-line">
-                            <input type="file" id="local-file-input" accept=".mp3,audio/*" required>
-                            <button type="submit" class="action-btn-sm" title="Yükle"><i
-                                    class="fa-solid fa-upload"></i></button>
+                    <form id="add-juke-form" class="tab-content hidden-form">
+                        <p style="font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 0.5rem;">JukeHost'tan
+                            aldığınız "Direct Link" (Doğrudan MP3 Linki) yapıştırın.</p>
+                        <div class="input-line" style="margin-bottom: 0.5rem;">
+                            <input type="text" id="juke-title" placeholder="Şarkı İsmi (İsteğe Bağlı)"
+                                autocomplete="off">
                         </div>
-                        <div id="upload-status"></div>
+                        <div class="input-line">
+                            <input type="url" id="juke-url" placeholder="https://jukehost.co.uk/..." required
+                                autocomplete="off">
+                            <button type="submit" class="action-btn-sm" title="Ekle"><i
+                                    class="fa-solid fa-cloud-arrow-down" style="color: #3b82f6;"></i></button>
+                        </div>
                     </form>
                 </div>
             </section>
@@ -92,8 +100,7 @@
                     <span id="song-count">0 Şarkı</span>
                 </div>
                 <ul class="playlist" id="playlist">
-                    <!-- Javascript will inject list here -->
-                    <li class="empty-state">Bağlantı veya MP3 ekleyin</li>
+                    <li class="empty-state">Bağlantı ekleyin</li>
                 </ul>
             </section>
 

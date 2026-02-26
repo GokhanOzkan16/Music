@@ -1,73 +1,25 @@
 let player;
-let playlist = JSON.parse(localStorage.getItem('vibestream_playlist')) || [];
+let playlist = JSON.parse(localStorage.getItem('vibestream_playlist_v2')) || [];
 let currentIndex = 0;
 let isPlayerReady = false;
 let isRepeat = false;
 let progressInterval;
-let currentBlobUrl = null;
-
-// IndexedDB Init
-let db;
-const initDB = () => {
-    return new Promise((resolve, reject) => {
-        const req = indexedDB.open('MuzikCalarDB', 1);
-        req.onupgradeneeded = e => {
-            db = e.target.result;
-            if (!db.objectStoreNames.contains('tracks')) {
-                db.createObjectStore('tracks');
-            }
-        };
-        req.onsuccess = e => { db = e.target.result; resolve(); };
-        req.onerror = e => reject(e);
-    });
-};
-
-const saveBlob = (id, blob) => {
-    return new Promise((resolve, reject) => {
-        const tx = db.transaction('tracks', 'readwrite');
-        tx.objectStore('tracks').put(blob, id);
-        tx.oncomplete = resolve;
-        tx.onerror = reject;
-    });
-};
-
-const getBlob = (id) => {
-    return new Promise((resolve, reject) => {
-        const tx = db.transaction('tracks', 'readonly');
-        const req = tx.objectStore('tracks').get(id);
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = reject;
-    });
-};
-
-const deleteBlob = (id) => {
-    return new Promise((resolve, reject) => {
-        const tx = db.transaction('tracks', 'readwrite');
-        tx.objectStore('tracks').delete(id);
-        tx.oncomplete = resolve;
-        tx.onerror = reject;
-    });
-};
-
-initDB().then(() => console.log("IndexedDB Hazır")).catch(console.error);
 
 // UI DOM Elements
-const ytForm = document.getElementById('add-song-form');
+const ytForm = document.getElementById('add-yt-form');
 const ytInput = document.getElementById('yt-url');
-const localForm = document.getElementById('local-upload-form');
-const localInput = document.getElementById('local-file-input');
-const uploadStatus = document.getElementById('upload-status');
+const jukeForm = document.getElementById('add-juke-form');
+const jukeInput = document.getElementById('juke-url');
 
 const tabYt = document.getElementById('tab-yt');
-const tabLocal = document.getElementById('tab-local');
+const tabJuke = document.getElementById('tab-juke');
 
 const playlistEl = document.getElementById('playlist');
 const songCountEl = document.getElementById('song-count');
 const currentTitleEl = document.getElementById('current-title');
 
-const ytWrapper = document.getElementById('yt-wrapper');
-const localWrapper = document.getElementById('local-wrapper');
 const localPlayerEl = document.getElementById('local-player');
+const cdCircle = document.querySelector('.cd-circle');
 
 const playPauseBtn = document.getElementById('play-pause-btn');
 const prevBtn = document.getElementById('prev-btn');
@@ -82,18 +34,18 @@ const progressFill = document.getElementById('progress-fill');
 // Tab Logic
 tabYt.addEventListener('click', () => {
     tabYt.classList.add('active');
-    tabLocal.classList.remove('active');
+    tabJuke.classList.remove('active');
     ytForm.classList.add('active-form');
     ytForm.classList.remove('hidden-form');
-    localForm.classList.add('hidden-form');
-    localForm.classList.remove('active-form');
+    jukeForm.classList.add('hidden-form');
+    jukeForm.classList.remove('active-form');
 });
 
-tabLocal.addEventListener('click', () => {
-    tabLocal.classList.add('active');
+tabJuke.addEventListener('click', () => {
+    tabJuke.classList.add('active');
     tabYt.classList.remove('active');
-    localForm.classList.add('active-form');
-    localForm.classList.remove('hidden-form');
+    jukeForm.classList.add('active-form');
+    jukeForm.classList.remove('hidden-form');
     ytForm.classList.add('hidden-form');
     ytForm.classList.remove('active-form');
 });
@@ -112,23 +64,24 @@ function extractVideoID(url) {
 }
 
 function savePlaylist() {
-    localStorage.setItem('vibestream_playlist', JSON.stringify(playlist));
+    localStorage.setItem('vibestream_playlist_v2', JSON.stringify(playlist));
     renderPlaylist();
 }
 
-// Player Init
+// YT API
 function onYouTubeIframeAPIReady() {
     player = new YT.Player('yt-player', {
-        height: '100%',
-        width: '100%',
+        height: '200',
+        width: '200',
         playerVars: {
             'autoplay': 0,
-            'controls': 1,
+            'controls': 0,
             'rel': 0,
             'showinfo': 0,
             'modestbranding': 1,
             'enablejsapi': 1,
-            'disablekb': 1
+            'disablekb': 1,
+            'origin': window.location.origin
         },
         events: {
             'onReady': onPlayerReady,
@@ -142,6 +95,7 @@ function onPlayerReady(event) {
     isPlayerReady = true;
     renderPlaylist();
     if (playlist.length > 0) {
+        // Just cue, prevent autoplay strict policy errors on load
         loadSong(0, false);
     }
 }
@@ -151,12 +105,15 @@ function onPlayerStateChange(event) {
 
     if (event.data === YT.PlayerState.PLAYING) {
         icon.className = 'fa-solid fa-pause';
+        cdCircle.classList.add('spinning');
         startProgressInterval();
     } else if (event.data === YT.PlayerState.PAUSED || event.data === YT.PlayerState.UNSTARTED) {
         icon.className = 'fa-solid fa-play';
+        cdCircle.classList.remove('spinning');
         stopProgressInterval();
     } else if (event.data === YT.PlayerState.ENDED) {
         icon.className = 'fa-solid fa-play';
+        cdCircle.classList.remove('spinning');
         stopProgressInterval();
         if (isRepeat) {
             player.playVideo();
@@ -167,7 +124,12 @@ function onPlayerStateChange(event) {
 }
 
 function onPlayerError(event) {
-    alert("Bu video oynatılamıyor. Otomatik olarak atlanıyor.");
+    console.error("YT Player Error", event.data);
+    let msg = "Bu video oynatılamıyor.";
+    if (event.data == 150 || event.data == 101) {
+        msg += " Video sahibi yerleşik oynatmaya (embed) izin vermiyor.";
+    }
+    alert(msg + " Sonraki şarkıya geçiliyor.");
     setTimeout(playNext, 1500);
 }
 
@@ -182,7 +144,7 @@ async function fetchVideoTitle(videoId) {
     }
 }
 
-// Add YouTube Link
+// Handle Add YouTube Link
 ytForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const url = ytInput.value.trim();
@@ -194,7 +156,7 @@ ytForm.addEventListener('submit', async (e) => {
 
     const videoId = extractVideoID(url);
     if (!videoId) {
-        alert("Geçerli bir YouTube linki gerekli.");
+        alert("Geçerli bir YouTube linki girmelisiniz.");
         btn.innerHTML = oldHtml;
         btn.disabled = false;
         return;
@@ -217,53 +179,49 @@ ytForm.addEventListener('submit', async (e) => {
     btn.disabled = false;
 });
 
-// Add Local File
-localForm.addEventListener('submit', async (e) => {
+// Handle Add JukeHost MP3 Link
+jukeForm.addEventListener('submit', (e) => {
     e.preventDefault();
-    const file = localInput.files[0];
-    if (!file) return;
+    const url = jukeInput.value.trim();
+    const titleInput = document.getElementById('juke-title');
+    const customTitle = titleInput ? titleInput.value.trim() : "";
 
-    if (!db) {
-        alert("Tarayıcınızın depolama altyapısı yüklenemedi.");
+    if (playlist.some(s => s.url === url && s.type === 'juke')) {
+        alert("Bu link zaten listende var!");
         return;
     }
 
-    const btn = localForm.querySelector('button');
-    const oldHtml = btn.innerHTML;
-    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
-    btn.disabled = true;
-    uploadStatus.style.display = 'block';
-    uploadStatus.style.color = "var(--text-secondary)";
-    uploadStatus.textContent = "Kaydediliyor...";
-
+    // Attempt to extract title from the jukehost link or generate one
+    let title = "JukeHost MP3";
     try {
-        const blobId = 'local_' + Date.now();
-        await saveBlob(blobId, file);
-        playlist.push({
-            id: blobId,
-            title: file.name.replace('.mp3', ''),
-            type: 'indexeddb'
-        });
-        savePlaylist();
-        localInput.value = '';
-        uploadStatus.style.color = "var(--accent)";
-        uploadStatus.textContent = "Kaydedildi!";
-        setTimeout(() => { uploadStatus.style.display = 'none'; }, 2000);
+        const parts = url.split('/');
+        const last = parts[parts.length - 1];
+        if (last.length > 3) title = decodeURIComponent(last).split('?')[0];
+    } catch (err) { }
 
-        if (playlist.length === 1) {
-            loadSong(0, false);
-        }
-    } catch (err) {
-        uploadStatus.style.color = "red";
-        uploadStatus.textContent = "Hata oluştu.";
-    } finally {
-        btn.innerHTML = oldHtml;
-        btn.disabled = false;
+    // Override with custom title if provided
+    if (customTitle !== "") {
+        title = customTitle;
+    }
+
+    playlist.push({
+        id: 'juke_' + Date.now(),
+        title: title,
+        type: 'juke',
+        url: url
+    });
+
+    savePlaylist();
+    jukeInput.value = '';
+    if (titleInput) titleInput.value = '';
+
+    if (playlist.length === 1 && isPlayerReady) {
+        loadSong(0, false);
     }
 });
 
-// Load Song
-async function loadSong(index, autoPlay = true) {
+// Load Song Core
+function loadSong(index, autoPlay = true) {
     if (index < 0 || index >= playlist.length) return;
 
     stopProgressInterval();
@@ -271,11 +229,10 @@ async function loadSong(index, autoPlay = true) {
     const song = playlist[currentIndex];
 
     currentTitleEl.textContent = song.title;
+    currentTitleEl.title = song.title;
 
     if (song.type === 'youtube') {
-        localPlayerEl.pause();
-        ytWrapper.classList.add('active');
-        localWrapper.classList.remove('active');
+        localPlayerEl.pause(); // Pause HTML5 audio
 
         if (isPlayerReady) {
             if (autoPlay) {
@@ -285,33 +242,23 @@ async function loadSong(index, autoPlay = true) {
                 updateProgressUI(0, 0);
             }
         }
-    } else if (song.type === 'indexeddb') {
-        if (isPlayerReady) player.stopVideo();
-        localWrapper.classList.add('active');
-        ytWrapper.classList.remove('active');
+    } else if (song.type === 'juke') {
+        if (isPlayerReady) player.stopVideo(); // Stop YT
 
-        try {
-            const blob = await getBlob(song.id);
-            if (!blob) {
-                alert("Bu ses dosyası kayıp.");
-                return;
-            }
-            if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
-            currentBlobUrl = URL.createObjectURL(blob);
-            localPlayerEl.src = currentBlobUrl;
+        localPlayerEl.src = song.url;
+        localPlayerEl.onloadedmetadata = () => {
+            updateProgressUI(0, localPlayerEl.duration || 0);
+        };
 
-            localPlayerEl.onloadedmetadata = () => {
-                updateProgressUI(0, localPlayerEl.duration || 0);
-            };
-
-            if (autoPlay) {
-                localPlayerEl.play().catch(e => console.error(e));
-                playPauseBtn.querySelector('i').className = 'fa-solid fa-pause';
-            } else {
-                playPauseBtn.querySelector('i').className = 'fa-solid fa-play';
-            }
-        } catch (e) {
-            console.error(e);
+        if (autoPlay) {
+            localPlayerEl.play().catch(e => {
+                console.error("MP3 oynatma hatası:", e);
+                cdCircle.classList.remove('spinning');
+            });
+            playPauseBtn.querySelector('i').className = 'fa-solid fa-pause';
+            cdCircle.classList.add('spinning');
+        } else {
+            playPauseBtn.querySelector('i').className = 'fa-solid fa-play';
         }
     }
 
@@ -321,14 +268,17 @@ async function loadSong(index, autoPlay = true) {
 // Local Player Events
 localPlayerEl.addEventListener('play', () => {
     playPauseBtn.querySelector('i').className = 'fa-solid fa-pause';
+    cdCircle.classList.add('spinning');
     startProgressInterval();
 });
 localPlayerEl.addEventListener('pause', () => {
     playPauseBtn.querySelector('i').className = 'fa-solid fa-play';
+    cdCircle.classList.remove('spinning');
     stopProgressInterval();
 });
 localPlayerEl.addEventListener('ended', () => {
     stopProgressInterval();
+    cdCircle.classList.remove('spinning');
     if (isRepeat) {
         localPlayerEl.currentTime = 0;
         localPlayerEl.play();
@@ -354,7 +304,7 @@ function updateProgress() {
     if (song.type === 'youtube' && isPlayerReady && player && player.getPlayerState() === YT.PlayerState.PLAYING) {
         current = player.getCurrentTime() || 0;
         total = player.getDuration() || 0;
-    } else if (song.type === 'indexeddb') {
+    } else if (song.type === 'juke') {
         current = localPlayerEl.currentTime || 0;
         total = localPlayerEl.duration || 0;
     }
@@ -383,11 +333,14 @@ progressBg.addEventListener('click', (e) => {
         const d = player.getDuration();
         if (d > 0) {
             player.seekTo(d * perc, true);
+            // If it was paused, seeking usually plays it automatically in YT API but better guarantee
+            player.playVideo();
         }
-    } else if (song.type === 'indexeddb') {
+    } else if (song.type === 'juke') {
         const d = localPlayerEl.duration;
         if (d > 0) {
             localPlayerEl.currentTime = d * perc;
+            localPlayerEl.play();
         }
     }
 });
@@ -405,7 +358,7 @@ playPauseBtn.addEventListener('click', () => {
         } else {
             player.playVideo();
         }
-    } else if (song.type === 'indexeddb') {
+    } else if (song.type === 'juke') {
         if (localPlayerEl.paused) {
             localPlayerEl.play();
         } else {
@@ -421,6 +374,7 @@ prevBtn.addEventListener('click', () => {
 });
 
 nextBtn.addEventListener('click', playNext);
+
 function playNext() {
     if (playlist.length === 0) return;
     let index = currentIndex === playlist.length - 1 ? 0 : currentIndex + 1;
@@ -438,11 +392,9 @@ function renderPlaylist() {
     playlistEl.innerHTML = '';
 
     if (playlist.length === 0) {
-        playlistEl.innerHTML = `<li class="empty-state">Bağlantı veya MP3 ekleyin</li>`;
+        playlistEl.innerHTML = `<li class="empty-state">Henüz şarkı yok</li>`;
         currentTitleEl.textContent = 'Şu An Çalmıyor';
         updateProgressUI(0, 0);
-        ytWrapper.classList.add('active');
-        localWrapper.classList.remove('active');
         return;
     }
 
@@ -450,7 +402,7 @@ function renderPlaylist() {
         const li = document.createElement('li');
         li.className = `playlist-item ${index === currentIndex ? 'active' : ''}`;
 
-        let icon = song.type === 'youtube' ? 'fa-brands fa-youtube' : 'fa-solid fa-file-audio';
+        let icon = song.type === 'youtube' ? 'fa-brands fa-youtube' : 'fa-solid fa-cloud';
 
         li.innerHTML = `
             <div class="song-info" onclick="window.playSpecific(${index})">
@@ -475,16 +427,11 @@ window.playSpecific = (index) => {
     loadSong(index, true);
 };
 
-window.removeSong = async (index) => {
+window.removeSong = (index) => {
     event.stopPropagation();
-    const song = playlist[index];
-
-    if (song.type === 'indexeddb') {
-        try { await deleteBlob(song.id); } catch (e) { }
-    }
 
     playlist.splice(index, 1);
-    savePlaylist();
+    savePlaylist(); // this calls renderPlaylist()
 
     if (playlist.length === 0) {
         if (isPlayerReady) player.stopVideo();
@@ -492,8 +439,10 @@ window.removeSong = async (index) => {
         localPlayerEl.src = '';
         renderPlaylist();
         playPauseBtn.querySelector('i').className = 'fa-solid fa-play';
+        cdCircle.classList.remove('spinning');
     } else {
         if (index === currentIndex) {
+            // Deleted currently playing track
             loadSong(index >= playlist.length ? 0 : index, false);
         } else if (index < currentIndex) {
             currentIndex--;
@@ -502,4 +451,5 @@ window.removeSong = async (index) => {
     }
 };
 
+// Intentionally init rendering early
 if (!isPlayerReady) renderPlaylist();
